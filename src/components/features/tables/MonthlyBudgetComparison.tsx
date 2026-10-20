@@ -13,6 +13,7 @@ import {
 } from '@/services/transactionCategoryService';
 import { formatCurrency } from '@/utils/budgetCalculations';
 import { getDifference, isIncomeGroup } from '@/utils/budgetComparison';
+import { applyDirectAidOffsets } from '@/utils/directAidOffset';
 import EmptyState from '@/components/ui/EmptyState';
 import { ofMonth } from '@/utils/frenchMonth';
 
@@ -37,6 +38,8 @@ interface BudgetComparisonRow {
   label: string;
   budget: number;
   actual: number;
+  /** Explication d'un réel corrigé (aide versée directement au propriétaire, par exemple). */
+  note?: string;
 }
 
 interface BudgetComparisonGroup {
@@ -153,7 +156,7 @@ export default function MonthlyBudgetComparison({
     categoriesByGroupId.set(category.cat_group_key, groupCategories);
   });
 
-  const comparisonGroups: BudgetComparisonGroup[] = categoryGroups
+  const rawGroups: BudgetComparisonGroup[] = categoryGroups
     .map((group) => {
       const rows = (categoriesByGroupId.get(group.id) ?? [])
         .map((category) => ({
@@ -173,6 +176,20 @@ export default function MonthlyBudgetComparison({
         rows,
       };
     });
+
+  // APL versée au propriétaire : le loyer payé en moins et l'APL jamais reçue ne sont pas de vrais écarts.
+  const offsets = applyDirectAidOffsets(
+    rawGroups.filter((group) => group.isIncome).flatMap((group) => group.rows),
+    rawGroups.filter((group) => !group.isIncome).flatMap((group) => group.rows),
+    formatCurrency,
+  );
+  const offsetRows = new Map(
+    [...offsets.incomeRows, ...offsets.expenseRows].map((row) => [row.categoryId, row]),
+  );
+  const comparisonGroups: BudgetComparisonGroup[] = rawGroups.map((group) => ({
+    ...group,
+    rows: group.rows.map((row) => offsetRows.get(row.categoryId) ?? row),
+  }));
 
   // Solde prévu / réel : revenus moins dépenses (le réel des dépenses est déjà négatif).
   const totalBudget = comparisonGroups.reduce(
@@ -262,6 +279,7 @@ export default function MonthlyBudgetComparison({
                         <h5 className="mb-2 break-words text-sm font-bold text-texte">
                           {row.label}
                         </h5>
+                        {row.note && <p className="mb-2 text-xs text-texte-doux"><span aria-hidden="true">ℹ️ </span>{row.note}</p>}
                         <dl className="grid grid-cols-3 gap-2">
                           <div className="min-w-0">
                             <dt className="text-xs font-semibold uppercase text-texte-doux">Budget</dt>
@@ -325,7 +343,14 @@ export default function MonthlyBudgetComparison({
                         const difference = getDifference(group.isIncome, row.budget, row.actual);
                         return (
                           <tr key={row.categoryId} className={index % 2 === 0 ? palette.rowEven : palette.rowOdd}>
-                            <td className={TABLE_STYLES.cellCategory}>{row.label}</td>
+                            <td className={TABLE_STYLES.cellCategory}>
+                              {row.label}
+                              {row.note && (
+                                <span className="mt-0.5 block text-xs font-normal text-texte-doux">
+                                  <span aria-hidden="true">ℹ️ </span>{row.note}
+                                </span>
+                              )}
+                            </td>
                             <td className={TABLE_STYLES.cellAmount}>{formatCurrency(row.budget)}</td>
                             <td className={TABLE_STYLES.cellAmount}>{formatCurrency(row.actual)}</td>
                             <td className={`${TABLE_STYLES.cellAmount} font-bold ${difference < 0 ? 'text-depasse' : 'text-ok'}`}>

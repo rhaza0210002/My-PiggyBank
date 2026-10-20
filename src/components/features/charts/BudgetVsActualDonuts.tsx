@@ -286,6 +286,11 @@ export default function BudgetVsActualDonuts({
                         />
                         {slice.label}
                       </span>
+                      {slice.note && (
+                        <span className="mt-0.5 block text-xs font-normal">
+                          <span aria-hidden="true">ℹ️ </span>{slice.note}
+                        </span>
+                      )}
                     </th>
                     <td className="px-3 py-2 text-right font-semibold text-[#5d4d44]">{euroFormatter.format(slice.budget)}</td>
                     <td className="px-3 py-2 text-right font-semibold text-[#5d4d44]">{euroFormatter.format(slice.actual)}</td>

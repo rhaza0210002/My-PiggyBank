@@ -80,3 +80,19 @@ describe('buildBudgetVsActualSlices', () => {
     expect(slice.actual).toBe(0);
   });
 });
+
+describe('buildBudgetVsActualSlices : APL versée au propriétaire', () => {
+  it('compte l’APL non reçue dans le loyer, avec une note, au lieu d’afficher une économie', () => {
+    const withApl: Category[] = [...categories, { id: 'apl', label: 'A.P.L', cat_group_key: 3 }];
+    const slices = buildBudgetVsActualSlices(
+      9,
+      [budget('loyer', 9, 415), budget('apl', 9, 286)],
+      [stored('loyer', -129)],
+      withApl,
+      groups,
+    );
+    const loyer = slices.find((slice) => slice.categoryId === 'loyer');
+    expect(loyer).toMatchObject({ budget: 415, actual: 415 });
+    expect(loyer?.note).toContain('APL');
+  });
+});

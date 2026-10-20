@@ -2,6 +2,8 @@ import type { BudgetEntry } from '@/services/budgetService';
 import type { Category, CategoryGroup } from '@/services/transactionCategoryService';
 import type { StoredTransaction } from '@/services/transactionService';
 import { isIncomeGroup } from '@/utils/budgetComparison';
+import { applyDirectAidOffsets } from '@/utils/directAidOffset';
+import { euroFormatter } from '@/utils/formatEuro';
 
 export interface BudgetVsActualSlice {
   categoryId: string;
@@ -11,6 +13,8 @@ export interface BudgetVsActualSlice {
   budget: number;
   /** Dépense réelle du mois (positive ; les remboursements viennent en déduction). */
   actual: number;
+  /** Explication d'un réel corrigé (APL versée directement au propriétaire, par exemple). */
+  note?: string;
 }
 
 /**
@@ -43,7 +47,7 @@ export function buildBudgetVsActualSlices(
     );
   });
 
-  return [...categoryGroups]
+  const slices = [...categoryGroups]
     .sort((first, second) => first.id - second.id)
     .filter((group) => !isIncomeGroup(group))
     .flatMap((group) =>
@@ -59,4 +63,24 @@ export function buildBudgetVsActualSlices(
         }))
         .filter((slice) => slice.budget > 0 || slice.actual > 0),
     );
+
+  // APL versée au propriétaire : le loyer payé en moins n'est pas une économie (voir directAidOffset).
+  const incomeRows = categoryGroups
+    .filter(isIncomeGroup)
+    .flatMap((group) => categories.filter((category) => category.cat_group_key === group.id))
+    .map((category) => ({
+      categoryId: category.id,
+      label: category.label,
+      budget: budgetByCategory.get(category.id) ?? 0,
+      actual: -(actualByCategory.get(category.id) ?? 0),
+    }));
+  const { expenseRows } = applyDirectAidOffsets(
+    incomeRows,
+    slices.map((slice) => ({ ...slice, actual: -slice.actual })),
+    (amount) => euroFormatter.format(amount),
+  );
+  return slices.map((slice, index) => {
+    const row = expenseRows[index];
+    return row.note ? { ...slice, actual: -row.actual, note: row.note } : slice;
+  });
 }
