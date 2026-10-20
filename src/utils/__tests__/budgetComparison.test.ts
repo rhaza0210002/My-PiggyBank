@@ -21,6 +21,11 @@ describe('getDifference', () => {
     expect(getDifference(false, 11.87, -19.67)).toBeCloseTo(-7.8);
   });
 
+  it('dépense : une rentrée sans budget (virement reçu) est un écart favorable', () => {
+    expect(getDifference(false, 0, 88)).toBe(88);
+    expect(getDifference(false, 0, -82.02)).toBeCloseTo(-82.02);
+  });
+
   it('revenu : positif quand on reçoit plus que prévu', () => {
     expect(getDifference(true, 500, 571.97)).toBeCloseTo(71.97);
   });

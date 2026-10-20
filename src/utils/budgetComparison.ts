@@ -10,7 +10,11 @@ export function isRealTransactionsGroup(group: { label?: string | null }): boole
   return group.label === REAL_TRANSACTIONS_GROUP;
 }
 
-/** Écart favorable = positif : plus de revenus que prévu, ou moins de dépenses que prévu. */
+/**
+ * Écart favorable = positif : plus de revenus que prévu, ou moins de dépenses que prévu.
+ * Le réel est signé : une rentrée dans une catégorie de dépense (virement reçu, remboursement)
+ * améliore l'écart au lieu de compter comme un dépassement.
+ */
 export function getDifference(isIncome: boolean, budget: number, actual: number): number {
-  return isIncome ? actual - budget : budget - Math.abs(actual);
+  return isIncome ? actual - budget : budget + actual;
 }
