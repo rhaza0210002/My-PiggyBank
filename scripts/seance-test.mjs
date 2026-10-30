@@ -89,12 +89,19 @@ if (spawnSync('npx', ['supabase', 'status'], { stdio: 'ignore', shell: true }).s
   }
 }
 if (!args.has('--garder-donnees')) {
+  // Ton compte perso de test garde ses données : sauvegardées avant, rendues après.
+  const comptePerso = (action) => spawnSync(process.execPath, [path.join('scripts', 'compte-perso.mjs'), action], { stdio: 'inherit' }).status;
+  if (comptePerso('sauver') !== 0) {
+    say('Ton compte perso n’a pas pu être sauvegardé : pas de remise à neuf. Relance avec --garder-donnees, ou corrige d’abord.');
+    process.exit(1);
+  }
   say('Remise à neuf de la base de test (comptes et données fictifs)…');
   if (supabaseCli(['db', 'reset']) !== 0) {
     say('La remise à neuf a échoué : rien n’est lancé.');
     process.exit(1);
   }
   spawnSync(process.execPath, [path.join('scripts', 'admin-local.mjs')], { stdio: 'inherit' });
+  if (comptePerso('restaurer') !== 0) say('Restauration du compte perso incomplète (voir ci-dessus) : la séance continue quand même.');
 }
 
 // Une construction ordinaire n'a ni le bouton de retours ni le relais vers la base : on ne la réutilise que

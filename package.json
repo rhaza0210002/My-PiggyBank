@@ -12,9 +12,12 @@
     "seance-test": "node scripts/seance-test.mjs",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
-    "db:reset": "supabase db reset && node scripts/admin-local.mjs",
+    "db:reset": "node scripts/compte-perso.mjs sauver && supabase db reset && node scripts/admin-local.mjs && node scripts/compte-perso.mjs restaurer",
     "db:migration": "supabase migration new",
-    "db:admin": "node scripts/admin-local.mjs"
+    "db:admin": "node scripts/admin-local.mjs",
+    "perso:init": "node scripts/compte-perso.mjs init",
+    "perso:sauver": "node scripts/compte-perso.mjs sauver",
+    "perso:restaurer": "node scripts/compte-perso.mjs restaurer"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

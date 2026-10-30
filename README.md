@@ -53,6 +53,11 @@ yarn db:reset                       # rejoue toutes les migrations + seed.sql su
   `dev@piggybank.local` / `piggybank-dev` et `admin@piggybank.local` / `piggybank-admin` (administrateur).
 - Ton compte admin est recréé dans la base locale après chaque remise à neuf (`yarn db:reset`, séance de
   test), avec `LOCAL_ADMIN_EMAIL` et `LOCAL_ADMIN_PASSWORD` de `.env.local` ; `yarn db:admin` le recrée à la main.
+- **Ton compte perso de test** (`PERSO_ID`, `PERSO_EMAIL`, `PERSO_PASSWORD` dans `.env.local`, générés une fois par
+  `yarn perso:init`) : admin, avec un identifiant fixe, et ses données **survivent aux remises à neuf**. `yarn db:reset`
+  et `yarn seance-test` sauvegardent ses lignes (et les catégories et règles partagées) dans `.superpowers/perso/`
+  (10 dernières gardées), puis les remettent ; si une ligne ne rentre plus après une migration, la restauration le dit
+  table par table. À la main : `yarn perso:sauver`, `yarn perso:restaurer [fichier]`. Le Pilotage s'y connecte tout seul.
 - `.env.local` en dev : `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:55321`, et les clés `ANON_KEY` et
   `SERVICE_ROLE_KEY` affichées par `npx supabase status -o env`. Les valeurs de prod ne servent qu'à Vercel.
 
