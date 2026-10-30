@@ -30,7 +30,8 @@ export default function BalanceCard({ monthName, isShown, onToggle, amountText, 
         <h2 id={titleId} className="text-2xl font-extrabold leading-none text-texte">
           Ton solde
         </h2>
-        <BalanceToggle isShown={isShown} onToggle={onToggle} />
+        {/* Rien à révéler sans relevé : pas de bouton qui ne ferait rien. */}
+        {amountText !== null && <BalanceToggle isShown={isShown} onToggle={onToggle} />}
       </div>
 
       {amountText === null ? (
