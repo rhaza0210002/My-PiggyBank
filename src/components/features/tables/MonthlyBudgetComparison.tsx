@@ -135,6 +135,8 @@ export default function MonthlyBudgetComparison({
     });
 
   const actualByCategoryId = new Map<string, number>();
+  // Catégories qui ont des opérations ce mois-ci : affichées même si elles s'annulent (+21,60 / -21,60).
+  const categoryIdsWithTransactions = new Set<string>();
   let categorizedTransactionCount = 0;
   let transactionCount = 0;
 
@@ -143,6 +145,7 @@ export default function MonthlyBudgetComparison({
     if (!group.categoryId) return;
 
     categorizedTransactionCount += group.records.length;
+    if (group.records.length > 0) categoryIdsWithTransactions.add(group.categoryId);
     actualByCategoryId.set(
       group.categoryId,
       (actualByCategoryId.get(group.categoryId) ?? 0) + group.totalAmount,
@@ -165,7 +168,7 @@ export default function MonthlyBudgetComparison({
           budget: budgetByCategoryId.get(category.id) ?? 0,
           actual: actualByCategoryId.get(category.id) ?? 0,
         }))
-        .filter((row) => row.budget !== 0 || row.actual !== 0)
+        .filter((row) => row.budget !== 0 || row.actual !== 0 || categoryIdsWithTransactions.has(row.categoryId))
         .sort((first, second) => second.actual - first.actual || first.label.localeCompare(second.label, 'fr'));
 
       return {
