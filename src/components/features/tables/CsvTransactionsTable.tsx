@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import SectionStack from '@/components/ui/SectionStack';
 import { TABLE_STYLES } from '@/constants/tableStyles';
 import { saveImportedTransactionLabels } from '@/services/libelleTransactService';
 import { startDemo, isDemoActive } from '@/services/demoStore';
 import { saveImportedTransactions } from '@/services/transactionService';
+import { getCategories, getCategoriesGroupKey } from '@/services/transactionCategoryService';
 import { toStoredDemo } from '@/utils/demoStatement';
 import MonthlyBudgetComparison from '@/components/features/tables/MonthlyBudgetComparison';
 import {
@@ -68,6 +69,9 @@ function CategoryRows({
             {group.categoryId ? (
               <span className="rounded-full border-[1.5px] border-bordure bg-surface/75 px-2.5 py-1 shadow-sm">
                 {group.categoryLabel}
+                {group.groupName && (
+                  <span className="font-semibold text-texte-doux"> · {group.groupName}</span>
+                )}
               </span>
             ) : (
               <span className="italic text-texte-doux">Non catégorisé</span>
@@ -124,7 +128,32 @@ export default function CsvTransactionsTable({ transactions, isDemo = false, onD
   const [isSavingTransactions, setIsSavingTransactions] = useState(false);
   const [transactionsMessage, setTransactionsMessage] = useState<string | null>(null);
   const [transactionsError, setTransactionsError] = useState<string | null>(null);
-  const groups = groupTransactionsByCategory(transactions);
+  const [groupNameByCategoryId, setGroupNameByCategoryId] = useState<ReadonlyMap<string, string>>(new Map());
+  const groups = groupTransactionsByCategory(transactions, groupNameByCategoryId);
+  const hasHomonyms = new Set(groups.map((group) => group.categoryLabel.toLowerCase())).size < groups.length;
+
+  // Deux catégories du même nom dans deux groupes : on charge les groupes pour les distinguer à l'écran.
+  useEffect(() => {
+    if (!hasHomonyms) return;
+    let cancelled = false;
+    Promise.all([getCategories(), getCategoriesGroupKey()])
+      .then(([categories, categoryGroups]) => {
+        if (cancelled) return;
+        const groupNames = new Map(categoryGroups.map((group) => [group.id, group.libelle]));
+        setGroupNameByCategoryId(new Map(
+          categories.flatMap((category) => {
+            const name = groupNames.get(category.cat_group_key);
+            return name ? [[category.id, name] as const] : [];
+          }),
+        ));
+      })
+      .catch(() => {
+        // Sans les groupes, les blocs restent séparés ; seul le nom du groupe manque.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasHomonyms]);
   const categorizedCount = transactions.filter((transaction) => transaction.categoryKey).length;
   const unmatchedExamples = Array.from(
     new Set(
@@ -147,10 +176,10 @@ export default function CsvTransactionsTable({ transactions, isDemo = false, onD
     [transactions],
   );
 
-  const toggleGroup = (categoryLabel: string) => {
+  const toggleGroup = (groupKey: string) => {
     setExpandedGroups((previous) => ({
       ...previous,
-      [categoryLabel]: !previous[categoryLabel],
+      [groupKey]: !previous[groupKey],
     }));
   };
 
@@ -254,10 +283,10 @@ export default function CsvTransactionsTable({ transactions, isDemo = false, onD
               <tbody>
                 {groups.map((group) => (
                   <CategoryRows
-                    key={group.categoryLabel}
+                    key={group.key}
                     group={group}
-                    isExpanded={Boolean(expandedGroups[group.categoryLabel])}
-                    onToggle={() => toggleGroup(group.categoryLabel)}
+                    isExpanded={Boolean(expandedGroups[group.key])}
+                    onToggle={() => toggleGroup(group.key)}
                   />
                 ))}
               </tbody>
