@@ -29,7 +29,7 @@ describe('BalanceCard', () => {
 
   it('indique quand il n’y a pas encore de solde à montrer', () => {
     const html = renderToStaticMarkup(<BalanceCard {...base} amountText={null} detail={null} isShown />);
-    expect(html).toContain('Importe un relevé pour voir ton solde');
+    expect(html).toContain('Prépare ton budget ou importe un relevé pour voir ton solde');
     // Sans montant, le cochon n'aurait rien à révéler : il n'est pas affiché.
     expect(html).not.toContain('<button');
   });

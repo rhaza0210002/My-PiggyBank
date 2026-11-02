@@ -4,6 +4,8 @@ import { ofMonth } from '@/utils/frenchMonth';
 
 interface BalanceCardProps {
   monthName: string;
+  /** Ligne sous le montant (« Restant libre de novembre », « Solde de novembre »). */
+  caption?: string;
   isShown: boolean;
   onToggle: () => void;
   /** Montant déjà formaté, ou null tant qu'il n'y a rien à montrer. */
@@ -16,7 +18,7 @@ interface BalanceCardProps {
 }
 
 /** « Ton solde » : le montant reste caché tant que la personne ne choisit pas de le voir. */
-export default function BalanceCard({ monthName, isShown, onToggle, amountText, detail, negative = false, style, className = '' }: BalanceCardProps) {
+export default function BalanceCard({ monthName, caption, isShown, onToggle, amountText, detail, negative = false, style, className = '' }: BalanceCardProps) {
   const titleId = useId();
 
   return (
@@ -35,7 +37,7 @@ export default function BalanceCard({ monthName, isShown, onToggle, amountText, 
       </div>
 
       {amountText === null ? (
-        <p className="text-sm font-semibold text-texte">Importe un relevé pour voir ton solde {ofMonth(monthName)}.</p>
+        <p className="text-sm font-semibold text-texte">Prépare ton budget ou importe un relevé pour voir ton solde {ofMonth(monthName)}.</p>
       ) : (
         <>
           <p aria-live="polite" className="font-titre text-4xl font-extrabold leading-none text-texte">
@@ -49,7 +51,7 @@ export default function BalanceCard({ monthName, isShown, onToggle, amountText, 
             )}
           </p>
           <p className="text-sm font-semibold text-texte">
-            Solde {ofMonth(monthName)}
+            {caption ?? `Solde ${ofMonth(monthName)}`}
             {isShown && detail ? ` · ${detail}` : ''}
           </p>
         </>

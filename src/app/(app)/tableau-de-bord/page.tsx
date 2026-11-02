@@ -15,7 +15,9 @@ import { MONTHS } from '@/constants/tableStyles';
 import { useGamification } from '@/hooks/useGamification';
 import { supabase } from '@/lib/supabaseClient';
 import { getBudgetEntries } from '@/services/budgetService';
-import { getMonthTotals, type MonthTotals } from '@/services/transactionService';
+import { getCategories, getCategoriesGroupKey } from '@/services/transactionCategoryService';
+import { getTransactionsForMonth, summarizeAmounts, type MonthTotals } from '@/services/transactionService';
+import { computeFreeRemaining, type FreeRemaining } from '@/utils/freeRemaining';
 import { getUserProfile } from '@/services/userService';
 import { euroFormatter, signedEuroFormatter } from '@/utils/formatEuro';
 import { getStartSteps } from '@/utils/startSteps';
@@ -33,6 +35,7 @@ export default function DashboardPage() {
   const [pseudo, setPseudo] = useState('');
   const [monthTotals, setMonthTotals] = useState<MonthTotals | null>(null);
   const [hasBudget, setHasBudget] = useState<boolean | null>(null);
+  const [freeRemaining, setFreeRemaining] = useState<FreeRemaining | null>(null);
   const [tipOffset, setTipOffset] = useState(0);
   const [today] = useState(() => new Date());
 
@@ -51,15 +54,33 @@ export default function DashboardPage() {
       }
     });
 
-    getBudgetEntries(today.getFullYear())
+    const monthIndex = today.getMonth();
+    const transactionsLoad = getTransactionsForMonth(today.getFullYear(), monthIndex);
+    const budgetLoad = getBudgetEntries(today.getFullYear());
+
+    budgetLoad
       .then((entries) => {
         if (isCurrent) setHasBudget(entries.length > 0);
       })
       .catch(() => {});
 
-    getMonthTotals(today.getFullYear(), today.getMonth())
-      .then((totals) => {
-        if (isCurrent) setMonthTotals(totals);
+    transactionsLoad
+      .then((transactions) => {
+        if (isCurrent) setMonthTotals(summarizeAmounts(transactions.map((transaction) => Number(transaction.amount))));
+      })
+      .catch(() => {});
+
+    // Restant libre : le budget du mois, corrigé par les opérations dès qu'elles arrivent.
+    Promise.all([budgetLoad, transactionsLoad, getCategories(), getCategoriesGroupKey()])
+      .then(([entries, transactions, categories, groups]) => {
+        if (!isCurrent) return;
+        const budgetByCategoryId = new Map<string, number>();
+        entries
+          .filter((entry) => entry.month_index === monthIndex)
+          .forEach((entry) => {
+            budgetByCategoryId.set(entry.category_id, (budgetByCategoryId.get(entry.category_id) ?? 0) + Number(entry.amount || 0));
+          });
+        setFreeRemaining(computeFreeRemaining({ groups, categories, budgetByCategoryId, transactions }));
       })
       .catch(() => {});
 
@@ -83,6 +104,10 @@ export default function DashboardPage() {
         })
       : null;
   const hasBalance = monthTotals !== null && monthTotals.count > 0;
+  // Avec un budget : le restant libre ; sans budget : entrées − sorties du relevé, comme avant.
+  const balanceAmount = freeRemaining ? freeRemaining.amount : hasBalance ? monthTotals.net : null;
+  const spent = hasBalance ? `${euroFormatter.format(Math.abs(monthTotals.expenses))} dépensés` : null;
+  const balanceDetail = freeRemaining?.isPlannedOnly ? 'prévu par ton budget' : spent;
 
   return (
     <div className="mx-auto flex h-full min-h-0 w-full max-w-[1200px] flex-col gap-2 overflow-y-auto px-3 py-2 sm:px-5">
@@ -156,9 +181,10 @@ export default function DashboardPage() {
           monthName={monthName}
           isShown={balance.isShown}
           onToggle={balance.toggle}
-          amountText={hasBalance ? signedEuroFormatter.format(monthTotals.net) : null}
-          detail={hasBalance ? `${euroFormatter.format(monthTotals.expenses)} dépensés` : null}
-          negative={hasBalance && monthTotals.net < 0}
+          caption={freeRemaining ? `Restant libre ${ofMonth(monthName)}` : `Solde ${ofMonth(monthName)}`}
+          amountText={balanceAmount === null ? null : signedEuroFormatter.format(balanceAmount)}
+          detail={balanceDetail}
+          negative={balanceAmount !== null && balanceAmount < 0}
           style={{ '--i': 1 } as CSSProperties}
           className="rise rotate-1 md:col-span-5"
         />
